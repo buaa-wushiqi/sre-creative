@@ -1,3 +1,9 @@
+# Rex Project Spaces
+
+在这个分支中，[Rex Project Spaces](rexspaces/README.md) 使用 Rex 原生 session、window 和 block API，按 Git 项目整理**正在运行**的标签页，并能预览、汇集同项目的窗口。插件为纯 Lua，不依赖 shell hook 或本地数据库。
+
+---
+
 # SRE Agent for Cloud Native PostgreSQL
 
 一个面向云原生 PostgreSQL 的本地优先诊断与受控自愈项目。Agent 从数据库视图采集事实，形成可追溯的诊断与操作计划；可选的开源 [Codex CLI](https://github.com/openai/codex) 运行时负责解释证据和补充排障假设。模型输出不会直接执行数据库操作。真正的修复动作由固定的动作目录、目标指纹和执行前的实时校验约束。
