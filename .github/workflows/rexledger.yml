@@ -23,7 +23,15 @@ jobs:
           sudo apt-get install -y zsh
           python -m pip install ./rexledger
       - name: Test storage, CLI and shell integration
-        run: python -m unittest discover -s rexledger/tests -v
+        run: |
+          set +e
+          python -m unittest discover -s rexledger/tests -v > "$RUNNER_TEMP/rexledger-tests.log" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/rexledger-tests.log"
+          if [ "$result" -ne 0 ]; then
+            python -c 'import pathlib,sys; text=pathlib.Path(sys.argv[1]).read_text()[-12000:]; print("::error::" + text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' "$RUNNER_TEMP/rexledger-tests.log"
+          fi
+          exit "$result"
 
   lua-plugin:
     runs-on: ubuntu-latest
