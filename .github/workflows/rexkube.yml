@@ -1,0 +1,36 @@
+name: Rex Kube Lens
+
+on:
+  push:
+    branches: [feat/rex-kube-lens]
+  pull_request:
+
+jobs:
+  python-and-zsh:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install zsh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
+      - name: Test command dispatch and shell integration
+        run: PYTHONPATH=rexkube python -m unittest discover -s rexkube/tests -v
+
+  lua-plugin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      - name: Test Rex observation panels
+        run: lua5.1 rexkube/tests/test_plugin.lua
