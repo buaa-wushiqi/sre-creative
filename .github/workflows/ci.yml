@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install project and build tools
+        run: python -m pip install . build
+      - name: Run behavior tests
+        run: python -m unittest discover -s tests -v
+      - name: Build and install wheel
+        run: |
+          python -m build --wheel
+          python -m pip install --force-reinstall dist/*.whl
+      - name: Verify installed skills outside the checkout
+        run: |
+          cd /tmp
+          python -c 'from sre_agent.runtime import list_skills; assert len(list_skills()) == 6'
