@@ -59,7 +59,13 @@ rex config reload
 
 将来该子项目进入仓库默认分支时，可以改用 Amber 的远程子目录声明 `{ "buaa-wushiqi/sre-creative", subdir = "rexledger", main = "rexledger" }`，再运行 `amber install`。当前默认分支没有此插件，应继续使用本地 `path` 声明。
 
-Lua 配置的 `opts.key` 默认是 `"ctrl+shift+g"`；设为 `false` 可不注册快捷键。`opts.bin` 可指定另一个 `rexledger` 启动文件的绝对路径。Rex 动作名称分别是 `rexledger_open_hub`、`rexledger_open_failures` 和 `rexledger_open_slow`。
+Lua 配置的 `opts.key` 默认是 `"ctrl+shift+g"`；设为 `false` 可不注册快捷键。`opts.bin` 可指定另一个 `rexledger` 启动文件的绝对路径。`opts.db` 可指定一个绝对路径，使 Rex 动作打开的面板读取该数据库。若要让 zsh hook、Ctrl+G 和 Rex 动作共用自定义数据库，请在 source hook **之前**于 `~/.zshrc` 设置相同路径：
+
+```zsh
+export REXLEDGER_DB="$HOME/.local/state/rexledger/custom.sqlite3"
+```
+
+同时把 Amber 插件条目改为 `opts = { key = "ctrl+shift+g", db = os.getenv("HOME") .. "/.local/state/rexledger/custom.sqlite3" }`。两个路径必须一致；未设置时都使用默认数据库。Rex 动作名称分别是 `rexledger_open_hub`、`rexledger_open_failures` 和 `rexledger_open_slow`。
 
 ## 使用
 

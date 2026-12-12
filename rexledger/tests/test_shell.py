@@ -149,15 +149,8 @@ class ShellIntegrationTests(unittest.TestCase):
         marker = self.tmp_path / "ran"
         picked = f"touch {shlex.quote(str(marker))}"
 
-        zdotdir = self.tmp_path / "zdotdir"
-        zdotdir.mkdir()
-        (zdotdir / ".zshrc").write_text(
-            "PROMPT='REXLEDGER> '\n"
-            f"source {shlex.quote(str(SOURCE))}\n"
-        )
         env = os.environ.copy()
         env.update(
-            ZDOTDIR=str(zdotdir),
             REX_BLOCK="block-42",
             REXLEDGER_BIN=str(launcher),
             REXLEDGER_TEST_LOG=str(log),
@@ -169,7 +162,7 @@ class ShellIntegrationTests(unittest.TestCase):
 
         master, slave = pty.openpty()
         proc = subprocess.Popen(
-            [ZSH, "-i"],
+            [ZSH, "-fi"],
             stdin=slave,
             stdout=slave,
             stderr=slave,
@@ -179,7 +172,9 @@ class ShellIntegrationTests(unittest.TestCase):
         )
         os.close(slave)
         try:
-            _read_until(master, b"REXLEDGER> ")
+            setup = f"PROMPT='REXLEDGER> '; source {shlex.quote(str(SOURCE))}\r"
+            os.write(master, setup.encode())
+            _read_until(master, b"\rREXLEDGER> ")
             os.write(master, b"tou\x07")
             entries = _wait_for_entries(log, 1)
             self.assertTrue(entries, "Ctrl+G should invoke the picker")

@@ -65,7 +65,11 @@ assert(command[5] == "--cwd" and command[6] == "/tmp/rex project")
 assert(pwd_calls == 1)
 
 -- Reloading registers the current config again, without executing an action.
-plugin.setup({ key = false, bin = "/custom/rexledger" }, nil)
+plugin.setup({
+  key = false,
+  bin = "/custom/rexledger",
+  db = "/tmp/rexledger-custom.sqlite3",
+}, nil)
 assert(#actions == 6)
 assert(#bindings == 1)
 assert(pwd_calls == 1)
@@ -74,11 +78,17 @@ command = opened.layout.options.command
 assert(command[1] == "/custom/rexledger")
 assert(command[2] == "hub")
 assert(command[3] == "--kind" and command[4] == "slow")
-assert(command[5] == nil)
+assert(command[5] == "--db" and command[6] == "/tmp/rexledger-custom.sqlite3")
+assert(command[7] == nil)
 
 pwd = "file://other-host/tmp/unsafe"
 actions[4].run(context)
 assert(opened.layout.options.cwd == nil)
-assert(opened.layout.options.command[3] == nil)
+assert(opened.layout.options.command[3] == "--db")
+assert(opened.layout.options.command[4] == "/tmp/rexledger-custom.sqlite3")
+assert(opened.layout.options.command[5] == nil)
+
+local ok = pcall(plugin.setup, { db = "relative.sqlite3" }, nil)
+assert(not ok, "opts.db should be an absolute path")
 
 print("rexledger Lua plugin: ok")

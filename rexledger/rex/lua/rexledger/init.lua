@@ -49,11 +49,15 @@ local function pane_cwd(action_ctx)
   return nil
 end
 
-local function open_hub(bin, kind, action_ctx)
+local function open_hub(bin, kind, db, action_ctx)
   local command = { bin, "hub" }
   if kind then
     command[#command + 1] = "--kind"
     command[#command + 1] = kind
+  end
+  if db then
+    command[#command + 1] = "--db"
+    command[#command + 1] = db
   end
 
   local options = { shell = "none", command = command }
@@ -72,14 +76,14 @@ local function open_hub(bin, kind, action_ctx)
   })
 end
 
-local function register_action(name, title, description, bin, kind)
+local function register_action(name, title, description, bin, kind, db)
   rex.action({
     name = name,
     title = title,
     description = description,
     category = "Rex Ledger",
     run = function(action_ctx)
-      return open_hub(bin, kind, action_ctx)
+      return open_hub(bin, kind, db, action_ctx)
     end,
   })
 end
@@ -89,27 +93,34 @@ end
 function M.setup(opts, ctx)
   opts = opts or {}
   local bin = launcher(opts, ctx)
+  local db = opts.db
+  if db ~= nil and (type(db) ~= "string" or db:sub(1, 1) ~= "/") then
+    error("rexledger: opts.db must be an absolute path")
+  end
 
   register_action(
     "rexledger_open_hub",
     "Rex Ledger: Open command hub",
     "Find and reuse commands captured in Rex terminals.",
     bin,
-    nil
+    nil,
+    db
   )
   register_action(
     "rexledger_open_failures",
     "Rex Ledger: Failed commands",
     "Open the command hub filtered to failed commands.",
     bin,
-    "failed"
+    "failed",
+    db
   )
   register_action(
     "rexledger_open_slow",
     "Rex Ledger: Slow commands",
     "Open the command hub filtered to slow commands.",
     bin,
-    "slow"
+    "slow",
+    db
   )
 
   local key = opts.key

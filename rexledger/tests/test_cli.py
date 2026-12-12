@@ -7,9 +7,11 @@ import io
 import json
 import os
 from pathlib import Path
+import pty
 import subprocess
 import sys
 import tempfile
+import termios
 import unittest
 from unittest.mock import patch
 
@@ -87,6 +89,40 @@ class CLITests(unittest.TestCase):
         self.assertEqual((result, output, error), (0, "git diff --stat", ""))
         self.assertIn("Number (Enter cancels):", tty.written)
 
+    def test_picker_temporarily_enables_tty_line_input(self) -> None:
+        master, slave = pty.openpty()
+        try:
+            raw = termios.tcgetattr(slave)
+            raw[0] &= ~termios.ICRNL
+            raw[3] &= ~(termios.ECHO | termios.ICANON | termios.ISIG)
+            termios.tcsetattr(slave, termios.TCSANOW, raw)
+
+            real_open = open
+            with patch(
+                "builtins.open",
+                side_effect=lambda _path, mode, buffering: real_open(
+                    os.ttyname(slave), mode, buffering=buffering
+                ),
+            ):
+                tty = cli._open_tty()
+            self.assertIsNotNone(tty)
+            with tty:
+                with cli._tty_line_mode(tty):
+                    active = termios.tcgetattr(slave)
+                    self.assertTrue(active[0] & termios.ICRNL)
+                    self.assertTrue(active[3] & termios.ECHO)
+                    self.assertTrue(active[3] & termios.ICANON)
+                    self.assertTrue(active[3] & termios.ISIG)
+                    os.write(master, b"1\r")
+                    self.assertEqual(tty.readline(), "1\n")
+
+            restored = termios.tcgetattr(slave)
+            self.assertEqual(restored[0], raw[0])
+            self.assertEqual(restored[3], raw[3])
+        finally:
+            os.close(master)
+            os.close(slave)
+
     def test_pick_invalid_selection_and_missing_tty(self) -> None:
         self.record("git status")
         result, output, error = self.run_cli(["pick", "--select", "2"])
@@ -125,6 +161,21 @@ class CLITests(unittest.TestCase):
         rows = json.loads(output)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["block_id"], "manual")
+
+    def test_explicit_database_path_overrides_environment(self) -> None:
+        other_db = Path(self.temp.name) / "other" / "ledger.sqlite3"
+        result, output, error = self.run_cli(
+            ["record", "--exit-code", "1", "--duration-ms", "20", "--cwd", "/work",
+             "--db", str(other_db)],
+            "make test",
+        )
+        self.assertEqual((result, output, error), (0, "", ""))
+        _, output, _ = self.run_cli(["list", "--json"])
+        self.assertEqual(json.loads(output), [])
+        _, output, _ = self.run_cli(["list", "--json", "--db", str(other_db)])
+        self.assertEqual([row["command"] for row in json.loads(output)], ["make test"])
+        _, output, _ = self.run_cli(["hub", "--no-interactive", "--db", str(other_db)])
+        self.assertIn("Commands: 1   Failed: 1", output)
 
     def test_launcher_runs_from_another_directory(self) -> None:
         self.record("git status")

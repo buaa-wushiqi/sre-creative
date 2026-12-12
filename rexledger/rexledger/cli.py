@@ -9,14 +9,17 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import contextmanager
 from datetime import datetime, timezone
+import io
 import json
 import os
 from pathlib import Path
 import sqlite3
 import sys
+import termios
 import unicodedata
-from typing import Any, Sequence, TextIO
+from typing import Any, Iterator, Sequence, TextIO
 
 from . import store
 
@@ -37,6 +40,7 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("--duration-ms", type=int, required=True)
     record.add_argument("--cwd", default=os.getcwd())
     record.add_argument("--block", default=os.environ.get("REX_BLOCK") or "manual")
+    record.add_argument("--db", help="use this SQLite file instead of REXLEDGER_DB/default")
 
     listing = sub.add_parser("list", help="Search recorded commands")
     listing.add_argument("--query", default="")
@@ -44,12 +48,14 @@ def _parser() -> argparse.ArgumentParser:
     listing.add_argument("--kind", choices=KINDS, default="all")
     listing.add_argument("--limit", type=int, default=50)
     listing.add_argument("--json", action="store_true")
+    listing.add_argument("--db", help="use this SQLite file instead of REXLEDGER_DB/default")
 
     pick = sub.add_parser("pick", help="Choose a command without running it")
     pick.add_argument("--query", default="")
     pick.add_argument("--cwd")
     pick.add_argument("--kind", choices=KINDS, default="all")
     pick.add_argument("--limit", type=int, default=PICK_LIMIT)
+    pick.add_argument("--db", help="use this SQLite file instead of REXLEDGER_DB/default")
     pick.add_argument(
         "--select", type=int, metavar="N",
         help="choose 1-based search result N without an interactive menu",
@@ -59,9 +65,15 @@ def _parser() -> argparse.ArgumentParser:
     hub.add_argument("--cwd")
     hub.add_argument("--kind", choices=KINDS, default="all")
     hub.add_argument("--no-interactive", action="store_true")
+    hub.add_argument("--db", help="use this SQLite file instead of REXLEDGER_DB/default")
 
-    sub.add_parser("doctor", help="Check the local setup")
+    doctor = sub.add_parser("doctor", help="Check the local setup")
+    doctor.add_argument("--db", help="use this SQLite file instead of REXLEDGER_DB/default")
     return parser
+
+
+def _db_path(args: argparse.Namespace) -> Path | None:
+    return Path(args.db).expanduser() if args.db else None
 
 
 def _display(value: Any, max_chars: int = 100) -> str:
@@ -120,7 +132,8 @@ def _search(args: argparse.Namespace, limit: int) -> list[dict[str, Any]]:
     if limit < 1 or limit > 500:
         raise ValueError("--limit must be between 1 and 500")
     return store.search(
-        query=args.query, cwd=args.cwd, kind=args.kind, limit=limit
+        query=args.query, cwd=args.cwd, kind=args.kind, limit=limit,
+        db_path=_db_path(args),
     )
 
 
@@ -132,9 +145,35 @@ def _select(rows: list[dict[str, Any]], index: int) -> str:
 
 def _open_tty() -> TextIO | None:
     try:
-        return open("/dev/tty", "r+", encoding="utf-8", errors="replace", buffering=1)
+        raw = open("/dev/tty", "r+b", buffering=0)
     except OSError:
         return None
+    # A buffered read/write stream requires seek support, which /dev/tty lacks.
+    # Wrap an unbuffered file descriptor so readline and Unicode output work.
+    return io.TextIOWrapper(raw, encoding="utf-8", errors="replace", write_through=True)
+
+
+@contextmanager
+def _tty_line_mode(tty: TextIO) -> Iterator[None]:
+    """Make a ZLE-owned raw terminal usable for a numbered line prompt."""
+    try:
+        fd = tty.fileno()
+        previous = termios.tcgetattr(fd)
+        line_mode = previous[:]
+        line_mode[0] |= termios.ICRNL
+        line_mode[3] |= termios.ECHO | termios.ICANON | termios.ISIG
+        termios.tcsetattr(fd, termios.TCSANOW, line_mode)
+    except (AttributeError, OSError, ValueError, termios.error):
+        # In-memory TTY substitutes in tests have no terminal attributes.
+        yield
+        return
+    try:
+        yield
+    finally:
+        try:
+            termios.tcsetattr(fd, termios.TCSANOW, previous)
+        except (OSError, termios.error):
+            pass
 
 
 def _read_selection(tty: TextIO, rows: list[dict[str, Any]], title: str) -> int | None:
@@ -173,6 +212,7 @@ def _record(args: argparse.Namespace) -> int:
         exit_code=args.exit_code,
         duration_ms=args.duration_ms,
         block_id=args.block,
+        db_path=_db_path(args),
     )
     return 0
 
@@ -201,7 +241,7 @@ def _pick(args: argparse.Namespace) -> int:
         if tty is None:
             print("rexledger: interactive pick needs a terminal; use --select N", file=sys.stderr)
             return 2
-        with tty:
+        with tty, _tty_line_mode(tty):
             choice = _read_selection(tty, rows, "Rex Ledger — choose a command")
         if choice is None:
             return 1
@@ -226,9 +266,10 @@ def _copy_osc52(command: str, tty: TextIO) -> bool:
 
 
 def _hub(args: argparse.Namespace) -> int:
-    counts = store.stats()
-    rows = store.search(cwd=args.cwd, kind=args.kind, limit=HUB_LIMIT)
-    path = store.default_db_path()
+    db_path = _db_path(args)
+    counts = store.stats(db_path=db_path)
+    rows = store.search(cwd=args.cwd, kind=args.kind, limit=HUB_LIMIT, db_path=db_path)
+    path = db_path or store.default_db_path()
 
     print("Rex Ledger")
     print(f"Local database: {_display(path, 160)}")
@@ -253,7 +294,7 @@ def _hub(args: argparse.Namespace) -> int:
     tty = _open_tty()
     if tty is None:
         return 0
-    with tty:
+    with tty, _tty_line_mode(tty):
         tty.write("Number to copy (Enter exits): ")
         tty.flush()
         choice = tty.readline().strip()
@@ -266,8 +307,9 @@ def _hub(args: argparse.Namespace) -> int:
     return 0
 
 
-def _doctor(_: argparse.Namespace) -> int:
-    path: Path = store.default_db_path()
+def _doctor(args: argparse.Namespace) -> int:
+    db_path = _db_path(args)
+    path: Path = db_path or store.default_db_path()
     rex_env = bool(os.environ.get("REX_BLOCK"))
     print("Rex Ledger doctor")
     print(f"Python: {sys.version_info.major}.{sys.version_info.minor}")
@@ -275,7 +317,7 @@ def _doctor(_: argparse.Namespace) -> int:
     print(f"Database: {_display(path, 160)}")
     print(f"Database file: {'present' if path.is_file() else 'not created yet'}")
     if path.is_file():
-        counts = store.stats()
+        counts = store.stats(db_path=db_path)
         print(f"Records: {counts.get('total', 0)}")
     return 0
 
