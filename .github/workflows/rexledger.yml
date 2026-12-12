@@ -1,0 +1,36 @@
+name: Rex Ledger
+
+on:
+  push:
+    branches: [feat/rex-command-ledger]
+  pull_request:
+
+jobs:
+  python-and-shell:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install zsh and package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
+          python -m pip install ./rexledger
+      - name: Test storage, CLI and shell integration
+        run: python -m unittest discover -s rexledger/tests -v
+
+  lua-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+      - name: Test Rex action registration with a stub
+        run: lua5.1 rexledger/tests/test_plugin.lua

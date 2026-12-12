@@ -1,3 +1,9 @@
+# Rex Ledger：Rex 终端命令召回插件
+
+本分支的项目是 [Rex Ledger](rexledger/README.md)：在 Rex 的 zsh 终端中记录命令结果，用 Ctrl+G 找回当前项目的命令，并通过 Rex 动作查看失败和慢命令。安装、用法和验证方式见插件文档。
+
+---
+
 # SRE Agent for Cloud Native PostgreSQL
 
 一个面向云原生 PostgreSQL 的本地优先诊断与受控自愈项目。Agent 从数据库视图采集事实，形成可追溯的诊断与操作计划；可选的开源 [Codex CLI](https://github.com/openai/codex) 运行时负责解释证据和补充排障假设。模型输出不会直接执行数据库操作。真正的修复动作由固定的动作目录、目标指纹和执行前的实时校验约束。
