@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sre-agent"
-version = "0.2.0"
-description = "A PostgreSQL and Kubernetes SRE diagnosis and guarded remediation agent"
+version = "0.3.0"
+description = "SRE tools: PostgreSQL agent and counterfactual reliability twin"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "sre-creative contributors" }]
@@ -13,10 +13,14 @@ dependencies = ["psycopg[binary]==3.3.10"]
 
 [project.scripts]
 sre-agent = "sre_agent.__main__:main"
+twinlab = "twinlab.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["sre_agent*"]
+include = ["sre_agent*", "twinlab*"]
+
+[tool.setuptools.package-data]
+twinlab = ["scenarios/*.json"]
 
 [tool.setuptools.data-files]
 "share/sre-agent/skills/kubernetes-pod-churn" = ["skills/kubernetes-pod-churn/SKILL.md"]

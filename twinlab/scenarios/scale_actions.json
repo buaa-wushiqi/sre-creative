@@ -1,0 +1,3 @@
+[
+  {"at": 15, "type": "scale", "service": "inventory", "replicas_delta": 6}
+]

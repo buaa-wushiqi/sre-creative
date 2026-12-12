@@ -1,0 +1,3 @@
+[
+  {"at": 15, "type": "failover", "service": "inventory", "target": "inventory_backup"}
+]

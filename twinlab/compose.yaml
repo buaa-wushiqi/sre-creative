@@ -1,0 +1,16 @@
+name: sre-twinlab
+
+services:
+  lab:
+    build:
+      context: ..
+      dockerfile: twinlab/Dockerfile
+    image: sre-twinlab:local
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "name": "Checkout dependency recovery",
+  "duration_minutes": 60,
+  "traffic_per_minute": 6000,
+  "slo_target": 0.999,
+  "root_service": "edge",
+  "services": [
+    {
+      "name": "edge",
+      "replicas": 3,
+      "capacity_per_replica_rpm": 3000,
+      "base_latency_ms": 25,
+      "cost_per_replica_hour": 0.08,
+      "dependencies": ["catalog", "checkout"]
+    },
+    {
+      "name": "catalog",
+      "replicas": 2,
+      "capacity_per_replica_rpm": 4000,
+      "base_latency_ms": 35,
+      "cost_per_replica_hour": 0.12,
+      "dependencies": ["inventory"]
+    },
+    {
+      "name": "checkout",
+      "replicas": 2,
+      "capacity_per_replica_rpm": 4000,
+      "base_latency_ms": 45,
+      "cost_per_replica_hour": 0.12,
+      "dependencies": ["payments"]
+    },
+    {
+      "name": "inventory",
+      "replicas": 2,
+      "capacity_per_replica_rpm": 4000,
+      "base_latency_ms": 30,
+      "cost_per_replica_hour": 0.15,
+      "dependencies": [],
+      "failover_targets": ["inventory_backup"]
+    },
+    {
+      "name": "inventory_backup",
+      "replicas": 2,
+      "capacity_per_replica_rpm": 4000,
+      "base_latency_ms": 38,
+      "cost_per_replica_hour": 0.2,
+      "dependencies": []
+    },
+    {
+      "name": "payments",
+      "replicas": 2,
+      "capacity_per_replica_rpm": 4000,
+      "base_latency_ms": 60,
+      "cost_per_replica_hour": 0.2,
+      "dependencies": []
+    }
+  ],
+  "faults": [
+    {"at": 10, "until": 35, "service": "inventory", "type": "capacity_loss", "value": 0.8},
+    {"at": 25, "until": 45, "service": "inventory_backup", "type": "error_rate", "value": 0.12}
+  ],
+  "strategies": {
+    "observe_only": [],
+    "scale_inventory": [
+      {"at": 15, "type": "scale", "service": "inventory", "replicas_delta": 6}
+    ],
+    "failover_inventory": [
+      {"at": 15, "type": "failover", "service": "inventory", "target": "inventory_backup"}
+    ]
+  }
+}

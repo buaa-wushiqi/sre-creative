@@ -1,5 +1,7 @@
 # SRE Agent for Cloud Native PostgreSQL
 
+> **New branch experiment:** [TwinLab](twinlab/README.md) explores SRE recovery strategies with a deterministic service digital twin, fault injection, SLO budgets, and counterfactual comparisons.
+
 一个面向云原生 PostgreSQL 的本地优先诊断与受控自愈项目。Agent 从数据库视图采集事实，形成可追溯的诊断与操作计划；可选的开源 [Codex CLI](https://github.com/openai/codex) 运行时负责解释证据和补充排障假设。模型输出不会直接执行数据库操作。真正的修复动作由固定的动作目录、目标指纹和执行前的实时校验约束。
 
 ## 能做什么

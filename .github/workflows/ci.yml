@@ -27,3 +27,8 @@ jobs:
         run: |
           cd /tmp
           python -c 'from sre_agent.runtime import list_skills; assert len(list_skills()) == 6'
+      - name: Verify installed TwinLab demo outside the checkout
+        run: |
+          cd /tmp
+          twinlab demo -o /tmp/twinlab-report.html
+          test -s /tmp/twinlab-report.html
